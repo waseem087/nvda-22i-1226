@@ -18,6 +18,7 @@ services:
       POLL_SECONDS: ${POLL_SECONDS:-5}
       BARS_LIMIT: ${BARS_LIMIT:-750}
       MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-http://mlflow:5000}
+      GIT_PYTHON_REFRESH: quiet
     volumes:
       - model-evidence:/evidence
       - ${DATASET_DIR:-./data}:/data:ro
@@ -52,11 +53,11 @@ services:
       mlflow server --host 0.0.0.0 --port 5000
       --backend-store-uri sqlite:////mlflow/mlflow.db
       --artifacts-destination /mlflow/artifacts
-      --allowed-hosts mlflow,mlflow:5000,localhost,localhost:5000,127.0.0.1,127.0.0.1:5000
+      --allowed-hosts mlflow,mlflow:5000,localhost,localhost:5000,localhost:5001,127.0.0.1,127.0.0.1:5000,127.0.0.1:5001
     volumes:
       - mlflow-data:/mlflow
     ports:
-      - "127.0.0.1:5000:5000"
+      - "127.0.0.1:5001:5000"
 
   prometheus:
     image: prom/prometheus:v3.5.0

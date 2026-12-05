@@ -99,3 +99,6 @@ Alternatives, risks, debugging history and the rationale for every frozen criter
 4. **Off-by-one in the mock.** The first version of the mock released the last warm-up bar again as event 1. It was found while reviewing the code before the first test run and fixed; `test_open_event_releases_next_bar` now guards it.
 5. **Name clash.** A module named `trace.py` would have shadowed the standard library's `trace`; renamed to `agent_trace.py`.
 6. **Leftover env overrides.** Drift thresholds were first configurable through `.env`. Moved into frozen `policy.py` after re-reading the spec.
+
+## Limitation: served model is the baseline
+The served model (nvda-523dbd634376) is the UP-share baseline, chosen because its selection Brier (0.2446) was lower than forest (0.2460) and logistic (0.2512). Both trained models were fitted and evaluated. On the later holdout they scored better than the baseline (logistic 0.2458, forest 0.2490, baseline 0.2517), but we did not switch on holdout results. Serving the baseline is unlikely to earn replay probability skill and may not satisfy the trained-model requirement.
