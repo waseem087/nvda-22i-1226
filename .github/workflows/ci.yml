@@ -19,7 +19,7 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
-      - run: python -m unittest -v
+      - run: make test
       - name: Alert rules
         run: |
           docker run --rm -v "$PWD/monitoring:/m" --entrypoint promtool prom/prometheus:v3.5.0 check rules /m/alerts.yml
@@ -48,7 +48,7 @@ jobs:
           for i in $(seq 1 30); do curl -fsS localhost:8000/health && break; sleep 1; done
           curl -fsS localhost:8000/metrics | grep -q nvda_predictions_total
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8000/ready)" = 503
-          docker exec smoke python -m unittest
+          docker exec smoke make test
           docker rm -f smoke
       - name: Log in to GHCR
         if: github.event_name == 'push'
