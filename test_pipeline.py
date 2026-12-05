@@ -42,3 +42,15 @@ class TestCheckpoint(unittest.TestCase):
             self.assertEqual(client.get("/prediction/latest").status_code, 404)
             self.assertEqual(client.get("/agent/status").json()["state"], "OFFLINE")
             self.assertIn("nvda_predictions_total", client.get("/metrics").text)
+
+    def test_api_reports_recorded_decision(self):
+        import tempfile
+        from store import Store
+        directory = tempfile.mkdtemp()
+        store = Store(directory)
+        store.record("e1", "2018-02-07", "k1", "PREDICTED", 0.53, 0.5, "nvda-x", {})
+        store.mark_submitted("e1", "rcpt-1")
+        store.close()
+        with patch.dict(os.environ, {"EVIDENCE_PATH": directory}):
+            body = TestClient(app).get("/prediction/latest").json()
+        self.assertEqual((body["event_id"], body["receipt_id"], body["delivery"]), ("e1", "rcpt-1", "submitted"))
