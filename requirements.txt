@@ -1,6 +1,10 @@
 pandas==2.2.3
+numpy==2.5.5
+scipy==1.18.1
+joblib==1.6.0
 scikit-learn==1.8.0
 fastapi==0.141.1
 uvicorn==0.52.1
 prometheus-client==0.24.1
 httpx==0.28.1
+mlflow-skinny==3.18.0
