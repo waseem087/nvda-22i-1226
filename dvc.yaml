@@ -1,0 +1,15 @@
+stages:
+  train:
+    cmd: python pipeline.py data/all_stocks_5yr.csv --output evidence
+    deps:
+      - data/all_stocks_5yr.csv
+      - pipeline.py
+      - drift.py
+      - registry.py
+      - lineage.py
+    outs:
+      - evidence/nvda.normalized.csv
+      - evidence/models
+    metrics:
+      - evidence/model_manifest.json:
+          cache: false
