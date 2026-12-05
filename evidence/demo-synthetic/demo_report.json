@@ -1,0 +1,218 @@
+{
+  "model_at_start": "nvda-bd597da9e3b1",
+  "steps": 196,
+  "faults": [
+    {
+      "step": 48,
+      "event": "demo-00748",
+      "fault": "three 503 responses"
+    },
+    {
+      "step": 65,
+      "event": "demo-00765",
+      "fault": "corrupt newest bar"
+    },
+    {
+      "step": 97,
+      "event": "demo-00797",
+      "fault": "SIGKILL api, advance, restart"
+    }
+  ],
+  "mock_accepted": 196,
+  "mock_duplicate_keys": 0,
+  "events_decided": 196,
+  "decisions": [
+    {
+      "status": "ABSTAINED",
+      "delivery": "submitted",
+      "n": 1
+    },
+    {
+      "status": "PREDICTED",
+      "delivery": "submitted",
+      "n": 195
+    }
+  ],
+  "retrains": [
+    {
+      "as_of": "2016-03-15",
+      "outcome": "rejected",
+      "reason": "feature",
+      "incumbent": "nvda-bd597da9e3b1",
+      "candidate": null,
+      "detail": {
+        "candidate_method": "baseline",
+        "incumbent_method": "baseline",
+        "window_start": "2015-09-29",
+        "window_end": "2016-03-14",
+        "window_rows": 120,
+        "margin": 0.0,
+        "candidate_brier": 0.251419,
+        "incumbent_brier": 0.251419,
+        "baseline_brier": 0.251419,
+        "inner_selection": {
+          "selection_baseline_brier": 0.220473,
+          "selection_logistic_brier": 0.247738,
+          "selection_forest_brier": 0.249406
+        }
+      }
+    },
+    {
+      "as_of": "2016-04-12",
+      "outcome": "rejected",
+      "reason": "feature",
+      "incumbent": "nvda-bd597da9e3b1",
+      "candidate": null,
+      "detail": {
+        "candidate_method": "baseline",
+        "incumbent_method": "baseline",
+        "window_start": "2015-10-27",
+        "window_end": "2016-04-11",
+        "window_rows": 120,
+        "margin": 0.0,
+        "candidate_brier": 0.251169,
+        "incumbent_brier": 0.251169,
+        "baseline_brier": 0.251169,
+        "inner_selection": {
+          "selection_baseline_brier": 0.21331,
+          "selection_logistic_brier": 0.24546,
+          "selection_forest_brier": 0.240676
+        }
+      }
+    },
+    {
+      "as_of": "2016-05-10",
+      "outcome": "rejected",
+      "reason": "feature",
+      "incumbent": "nvda-bd597da9e3b1",
+      "candidate": null,
+      "detail": {
+        "candidate_method": "baseline",
+        "incumbent_method": "baseline",
+        "window_start": "2015-11-24",
+        "window_end": "2016-05-09",
+        "window_rows": 120,
+        "margin": 0.0,
+        "candidate_brier": 0.244556,
+        "incumbent_brier": 0.244556,
+        "baseline_brier": 0.244556,
+        "inner_selection": {
+          "selection_baseline_brier": 0.242618,
+          "selection_logistic_brier": 0.247553,
+          "selection_forest_brier": 0.245568
+        }
+      }
+    },
+    {
+      "as_of": "2016-06-07",
+      "outcome": "rejected",
+      "reason": "feature",
+      "incumbent": "nvda-bd597da9e3b1",
+      "candidate": null,
+      "detail": {
+        "candidate_method": "baseline",
+        "incumbent_method": "baseline",
+        "window_start": "2015-12-22",
+        "window_end": "2016-06-06",
+        "window_rows": 120,
+        "margin": 0.0,
+        "candidate_brier": 0.246319,
+        "incumbent_brier": 0.246319,
+        "baseline_brier": 0.246319,
+        "inner_selection": {
+          "selection_baseline_brier": 0.242654,
+          "selection_logistic_brier": 0.24341,
+          "selection_forest_brier": 0.24418
+        }
+      }
+    },
+    {
+      "as_of": "2016-07-05",
+      "outcome": "promoted",
+      "reason": "feature",
+      "incumbent": "nvda-bd597da9e3b1",
+      "candidate": "nvda-0354df7eddee",
+      "detail": {
+        "candidate_method": "forest",
+        "incumbent_method": "baseline",
+        "window_start": "2016-01-19",
+        "window_end": "2016-07-04",
+        "window_rows": 120,
+        "margin": 0.0,
+        "candidate_brier": 0.249805,
+        "incumbent_brier": 0.254729,
+        "baseline_brier": 0.254729,
+        "inner_selection": {
+          "selection_baseline_brier": 0.256953,
+          "selection_logistic_brier": 0.246028,
+          "selection_forest_brier": 0.242643
+        }
+      }
+    }
+  ],
+  "final_status": {
+    "roll_no": "demo-roll",
+    "last_event_id": "demo-00895",
+    "state": "RUNNING",
+    "last_action": "PREDICTED",
+    "model_version": "nvda-0354df7eddee",
+    "drift_detected": true,
+    "last_receipt_id": "rcpt-00196",
+    "pending_submissions": 0,
+    "drift_detail": {
+      "reasons": [
+        "feature"
+      ],
+      "psi": {
+        "return_1": 0.4241,
+        "return_5": 0.9136,
+        "volatility_10": 7.3652,
+        "range": 4.9616,
+        "intraday": 1.2564,
+        "relative_volume": 0.1071
+      },
+      "ks_pvalue": {
+        "return_1": 0.1803,
+        "return_5": 0.0526,
+        "volatility_10": 0.0,
+        "range": 0.0,
+        "intraday": 0.0084,
+        "relative_volume": 0.827
+      },
+      "psi_flagged": [
+        "intraday",
+        "range",
+        "return_5",
+        "volatility_10"
+      ],
+      "matured": 40,
+      "rolling_brier": 0.2769,
+      "rolling_baseline_brier": 0.27878
+    }
+  },
+  "metrics": [
+    "nvda_predictions_total{status=\"PREDICTED\"} 98.0",
+    "nvda_predictions_total{status=\"ABSTAINED\"} 0.0",
+    "nvda_predictions_created{status=\"PREDICTED\"} 1.796451679491506e+09",
+    "nvda_predictions_created{status=\"ABSTAINED\"} 1.7964516794915197e+09",
+    "nvda_data_validation_failures_total 0.0",
+    "nvda_data_validation_failures_created 1.7964516794915247e+09",
+    "nvda_drift_detected 1.0",
+    "nvda_model_retrains_total{outcome=\"promoted\"} 1.0",
+    "nvda_model_retrains_total{outcome=\"rejected\"} 4.0",
+    "nvda_model_retrains_total{outcome=\"failed\"} 0.0",
+    "nvda_model_retrains_created{outcome=\"promoted\"} 1.796451679491563e+09",
+    "nvda_model_retrains_created{outcome=\"rejected\"} 1.7964516794915688e+09",
+    "nvda_model_retrains_created{outcome=\"failed\"} 1.7964516794915764e+09",
+    "nvda_prediction_latency_seconds_count 98.0",
+    "nvda_prediction_latency_seconds_sum 1.1187197249995506",
+    "nvda_prediction_latency_seconds_created 1.796451679491588e+09",
+    "nvda_submission_failures_total 0.0",
+    "nvda_submission_failures_created 1.7964516794916306e+09",
+    "nvda_pending_submissions 0.0",
+    "nvda_model_ready 1.0",
+    "nvda_agent_running 1.0",
+    "nvda_last_poll_timestamp_seconds 1.7964517043709452e+09"
+  ],
+  "exactly_once": true
+}
