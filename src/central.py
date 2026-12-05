@@ -25,6 +25,7 @@ class Reply:
     error: str | None
     retry_after: float | None = None
     server_time: datetime | None = None
+    raw: str | None = None              # exact response text, archived for snapshots
 
     @property
     def ok(self):
@@ -95,7 +96,8 @@ class CentralClient:
             else:
                 error = f"HTTP {response.status_code}: {response.text[:200]}"
         return Reply(response.status_code, body if isinstance(body, dict) else None, error,
-                     _retry_after(response.headers.get("retry-after")), _server_time(response.headers.get("date")))
+                     _retry_after(response.headers.get("retry-after")), _server_time(response.headers.get("date")),
+                     response.text)
 
     def session(self):
         return self._request("GET", "/v1/session")

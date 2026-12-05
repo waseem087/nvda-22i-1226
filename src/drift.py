@@ -12,7 +12,9 @@ import json
 import numpy as np
 from scipy.stats import ks_2samp
 
-BINS = 5
+from policy import POLICY
+
+BINS = POLICY.psi_bins
 SAMPLE = 250
 EPS = 1e-4
 
@@ -62,12 +64,25 @@ def performance_drift(matured, window, margin):
                                        "rolling_baseline_brier": round(baseline, 5)}
 
 
-def check(profile, recent_features, matured, cfg):
-    feature_flag, feature_detail = feature_drift(profile, recent_features, cfg.psi_threshold, cfg.psi_min_features) \
-        if profile else (False, {})
-    perf_flag, perf_detail = performance_drift(matured, cfg.brier_window, cfg.brier_margin)
+def check(profile, recent_features, matured, policy):
+    """Returns (status, details); status is DETECTED, NOT_DETECTED or INSUFFICIENT_DATA."""
+    recent = recent_features.dropna()
+    details = {"window": policy.drift_window, "rows": int(len(recent)), "statistic": "PSI",
+               "threshold": policy.psi_threshold, "min_features": policy.psi_min_features,
+               "brier_window": policy.brier_window, "brier_margin": policy.brier_margin}
+    feature_flag = False
+    if profile and len(recent) >= policy.min_drift_rows:
+        feature_flag, feature_detail = feature_drift(profile, recent, policy.psi_threshold, policy.psi_min_features)
+        details.update(feature_detail, max_psi=max(feature_detail["psi"].values()))
+    perf_flag, perf_detail = performance_drift(matured, policy.brier_window, policy.brier_margin)
+    details.update(perf_detail)
     reasons = [name for name, flag in (("feature", feature_flag), ("performance", perf_flag)) if flag]
-    return bool(reasons), {"reasons": reasons, **feature_detail, **perf_detail}
+    details["reasons"] = reasons
+    if reasons:
+        return "DETECTED", details
+    if not profile or len(recent) < policy.min_drift_rows:
+        return "INSUFFICIENT_DATA", details
+    return "NOT_DETECTED", details
 
 
 def false_alarm_rates(x, reference_rows, window, thresholds, min_features, step=5):

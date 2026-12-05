@@ -48,9 +48,10 @@ class TestCheckpoint(unittest.TestCase):
         from store import Store
         directory = tempfile.mkdtemp()
         store = Store(directory)
-        store.record("e1", "2018-02-07", "k1", "PREDICTED", 0.53, 0.5, "nvda-x", {})
-        store.mark_submitted("e1", "rcpt-1")
-        store.close()
+        envelope = {"event_id": "e1", "status": "PREDICTED", "probability_up": 0.53}
+        store.insert_prediction("e1", "s1", "2018-02-07", "2018-02-08", envelope, 0.53, 0.5)
         with patch.dict(os.environ, {"EVIDENCE_PATH": directory}):
-            body = TestClient(app).get("/prediction/latest").json()
-        self.assertEqual((body["event_id"], body["receipt_id"], body["delivery"]), ("e1", "rcpt-1", "submitted"))
+            self.assertEqual(TestClient(app).get("/prediction/latest").status_code, 404)   # not yet attempted
+            store.prediction_attempted("e1")
+            store.close()
+            self.assertEqual(TestClient(app).get("/prediction/latest").json(), envelope)

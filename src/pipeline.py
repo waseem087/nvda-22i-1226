@@ -182,6 +182,7 @@ def challenge(bars, incumbent, eval_window, margin):
     }
     promote = scores["candidate"] < scores["incumbent"] - margin and scores["candidate"] <= scores["baseline"]
     detail = {"candidate_method": method, "incumbent_method": incumbent["method"],
+              "candidate_trained_through": str(bars.date.iloc[cut - 1]),
               "window_start": str(bars.date.iloc[cut]), "window_end": str(bars.date.iloc[n - 2]),
               "window_rows": len(actual), "margin": margin,
               **{f"{k}_brier": round(v, 6) for k, v in scores.items()},
@@ -190,20 +191,31 @@ def challenge(bars, incumbent, eval_window, margin):
 
 
 def train(path, out):
+    """Offline training from the development CSV."""
     bars = read_csv(path)
+    return train_frame(bars, out, source=str(path), source_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+                       dvc_revision=lineage.dvc_revision(path), reason="offline training")
+
+
+def train_frame(bars, out, source, source_sha256=None, dvc_revision=None, reason="training"):
+    """Select, fit and activate a model on validated bars; writes the normalized data and manifest."""
+    bars = validate(bars)
     method, metrics = evaluate(bars)
+    out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     data = bars.to_csv(index=False).encode()
     (out / "nvda.normalized.csv").write_bytes(data)
-    with lineage.run("offline-train") as tracked:
-        tracked.params({"method": method, "candidates": ",".join(CANDIDATES), "source": str(path)})
+    with lineage.run(reason.replace(" ", "-")) as tracked:
+        tracked.params({"method": method, "candidates": ",".join(CANDIDATES), "source": source,
+                        "trained_through": str(bars.date.iloc[-1]), "rows": len(bars),
+                        "dataset_sha256": hashlib.sha256(data).hexdigest(), "dvc_revision": dvc_revision})
         tracked.metrics({k: v for k, v in metrics.items() if isinstance(v, float)})
         manifest = registry.save_model(out, build_model(bars, method), {
             "trained_through": str(bars.date.iloc[-1]),
             "dataset_sha256": hashlib.sha256(data).hexdigest(),
-            "source_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-            "dvc_revision": lineage.dvc_revision(path), "mlflow_run_id": tracked.run_id,
-            "method": method, "metrics": metrics, "promoted_reason": "offline training",
+            "source_sha256": source_sha256, "source": source,
+            "dvc_revision": dvc_revision, "mlflow_run_id": tracked.run_id,
+            "method": method, "metrics": metrics, "promoted_reason": reason,
         })
         tracked.artifact(out / registry.MANIFEST)
     return manifest

@@ -10,7 +10,7 @@ services:
     environment:
       ROLL_NO: ${ROLL_NO:-}
       DATA_MODE: ${DATA_MODE:-offline}
-      DATASET_PATH: /data/all_stocks_5yr.csv
+      DATASET_PATH: ${DATASET_PATH:-/data/all_stocks_5yr.csv}
       EVIDENCE_PATH: /evidence
       MARKET_API_URL: ${MARKET_API_URL:-}
       MARKET_API_TOKEN: ${MARKET_API_TOKEN:-}
@@ -18,14 +18,6 @@ services:
       POLL_SECONDS: ${POLL_SECONDS:-5}
       BARS_LIMIT: ${BARS_LIMIT:-750}
       MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-http://mlflow:5000}
-      DRIFT_WINDOW: ${DRIFT_WINDOW:-60}
-      PSI_THRESHOLD: ${PSI_THRESHOLD:-0.5}
-      PSI_MIN_FEATURES: ${PSI_MIN_FEATURES:-2}
-      BRIER_WINDOW: ${BRIER_WINDOW:-40}
-      BRIER_MARGIN: ${BRIER_MARGIN:-0.01}
-      RETRAIN_COOLDOWN: ${RETRAIN_COOLDOWN:-20}
-      EVAL_WINDOW: ${EVAL_WINDOW:-120}
-      PROMOTION_MARGIN: ${PROMOTION_MARGIN:-0.0}
     volumes:
       - model-evidence:/evidence
       - ${DATASET_DIR:-./data}:/data:ro
@@ -34,19 +26,20 @@ services:
         condition: service_started
         required: false
 
-  # Local stand-in for the instructor API: `docker compose --profile mock up`
-  # and set MARKET_API_URL=http://mock:9000 for the api service.
+  # Development-only mock of the central API: `docker compose --profile mock up -d`
+  # with MARKET_API_URL=http://mock:9000 in .env. Never used in the graded replay.
   mock:
     profiles: ["mock"]
     build: .
     image: ${IMAGE:-nvda-market-intelligence:local}
-    command: ["python", "-m", "uvicorn", "--app-dir", "src", "mock_server:app", "--host", "0.0.0.0", "--port", "9000"]
+    command: ["python", "-m", "uvicorn", "--app-dir", "src", "mock_central:app", "--host", "0.0.0.0", "--port", "9000"]
     environment:
       SESSION_ID: ${SESSION_ID:-mock-session}
-      MARKET_API_TOKEN: ${MARKET_API_TOKEN:-}
-      MOCK_DATASET: /data/all_stocks_5yr.csv
-      MOCK_START: ${MOCK_START:-750}
-      MOCK_STEP_SECONDS: ${MOCK_STEP_SECONDS:-10}
+      MARKET_API_TOKEN: ${MARKET_API_TOKEN:-mock-token}
+      MOCK_ROLL_NO: ${ROLL_NO:-}
+      MOCK_DATASET: ${DATASET_PATH:-/data/all_stocks_5yr.csv}
+      MOCK_EVENTS: ${MOCK_EVENTS:-30}
+      MOCK_AUTO_SECONDS: ${MOCK_AUTO_SECONDS:-20}
     volumes:
       - ${DATASET_DIR:-./data}:/data:ro
     ports:

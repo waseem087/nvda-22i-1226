@@ -1,4 +1,9 @@
-"""Inspection API. In replay mode it also hosts the agent loop in a background thread."""
+"""Student-hosted inspection API (port 8000). In replay mode it also starts the listener.
+
+Offline mode never contacts the central API. Replay mode refuses to start
+without ROLL_NO, MARKET_API_URL, MARKET_API_TOKEN and SESSION_ID.
+"""
+import json
 import logging
 import os
 import threading
@@ -15,6 +20,7 @@ from store import Store
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
+log = logging.getLogger("nvda.api")
 
 CONFIG = Config.from_env()
 runtime = {"agent": None, "thread": None}
@@ -31,29 +37,54 @@ def model_version():
     return version
 
 
+def bootstrap_model():
+    """Train from the development CSV when no verified model exists yet (both modes)."""
+    if model_version() or not CONFIG.dataset_path.exists():
+        return
+    from agent_trace import Recorder
+    from pipeline import train
+    log.info("no verified model; training from %s", CONFIG.dataset_path)
+    store = Store(CONFIG.evidence_path)
+    try:
+        manifest = train(CONFIG.dataset_path, CONFIG.evidence_path)
+        Recorder(store, CONFIG.roll_no, CONFIG.session_id or None).record(
+            "TRAIN", "COMPLETED", None, manifest["model_version"], {
+                "source": str(CONFIG.dataset_path), "trigger": "startup: no verified model",
+                "trained_through": manifest["trained_through"], "method": manifest["method"],
+                "data_version": manifest["dataset_sha256"], "dvc_revision": manifest["dvc_revision"],
+                "mlflow_run_id": manifest["mlflow_run_id"]})
+    except Exception:
+        log.exception("startup training failed; replay will abstain with MODEL_UNAVAILABLE until a model exists")
+    finally:
+        store.close()
+    model_version()
+
+
 @asynccontextmanager
 async def lifespan(_app):
+    bootstrap_model()
     if CONFIG.data_mode == "replay":
         from agent import Agent
-        from market import MarketClient
-        client = MarketClient(CONFIG.market_api_url, CONFIG.market_api_token, CONFIG.session_id,
-                              CONFIG.bars_limit)
+        from central import CentralClient
+        client = CentralClient(CONFIG.market_api_url, CONFIG.market_api_token)
         agent = Agent(CONFIG, client, Store(CONFIG.evidence_path))
         thread = threading.Thread(target=agent.run_forever, name="agent", daemon=True)
         runtime.update(agent=agent, thread=thread)
         thread.start()
+        log.info("replay listener started for session %s", CONFIG.session_id)
     yield
     if runtime["agent"]:
         runtime["agent"].stop_event.set()
         runtime["thread"].join(timeout=30)
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(lifespan=lifespan, title="NVDA Market Intelligence")
 
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "roll_no": os.environ.get("ROLL_NO"), "mode": CONFIG.data_mode}
+    return {"status": "ok", "roll_no": os.environ.get("ROLL_NO") or CONFIG.roll_no or None,
+            "mode": CONFIG.data_mode}
 
 
 @app.get("/ready")
@@ -62,31 +93,31 @@ def ready(response: Response):
     agent_ok = CONFIG.data_mode == "offline" or bool(runtime["thread"] and runtime["thread"].is_alive())
     if version is None or not agent_ok:
         response.status_code = 503
-    return {"ready": version is not None and agent_ok, "model_version": version, "agent_running": agent_ok}
+    return {"ready": version is not None and agent_ok, "model_version": version, "mode": CONFIG.data_mode,
+            "agent_running": agent_ok}
 
 
 @app.get("/prediction/latest")
 def latest():
+    """The last attempted prediction envelope, exactly as sent (no secrets are ever in it)."""
     if runtime["agent"]:
-        row = runtime["agent"].store.latest()
+        row = runtime["agent"].store.latest_prediction()
     else:
         store = Store.open_existing(evidence())
-        row = store.latest() if store else None
+        row = store.latest_prediction() if store else None
         if store:
             store.close()
-    if row is None:
-        raise HTTPException(404, "No replay attempt recorded")
-    keys = ("event_id", "as_of", "status", "p_up", "model_version", "delivery", "receipt_id", "attempts",
-            "last_error", "outcome")
-    return {key: row[key] for key in keys}
+    if row is None or row["attempts"] == 0:
+        raise HTTPException(404, "No prediction attempted yet")
+    return json.loads(row["payload"])
 
 
 @app.get("/agent/status")
 def status():
     if runtime["agent"]:
         return runtime["agent"].status()
-    return {"roll_no": os.environ.get("ROLL_NO"), "last_event_id": None, "state": "OFFLINE",
-            "last_action": None, "model_version": model_version(),
+    return {"roll_no": os.environ.get("ROLL_NO") or CONFIG.roll_no or None, "last_event_id": None,
+            "state": "OFFLINE", "last_action": None, "model_version": model_version(),
             "drift_detected": None, "last_receipt_id": None}
 
 
