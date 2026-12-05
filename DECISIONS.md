@@ -25,7 +25,7 @@ Alternatives, risks, debugging history and the rationale for every frozen criter
 - **Selection.** Chronological split: 60% for fitting, the next 15% for selecting by Brier loss (ties go to the baseline), and the last 25% held out for reporting.
   - The baseline is causal: at each scored close it uses only labels that are already known.
   - Brier is the primary metric because the grade compares Brier against this same baseline. Accuracy and balanced accuracy are also reported.
-- **Checkpoint result, before the forest was added.** The baseline won selection (0.24461 vs 0.25117). Logistic regression scored 0.24583 vs 0.25170 on the holdout, but that did not change selection. **TODO: replace these with the three-way figures from the manifest after training on `data/nvda_snapshot.csv`.**
+- **Checkpoint result, before the forest was added.** The baseline won selection (0.24461 vs 0.25117). Logistic regression scored 0.24583 vs 0.25170 on the holdout, but that did not change selection. Final three-way figures on the full snapshot, as baseline / logistic / forest Brier: selection 0.24461 / 0.25117 / 0.24603; holdout (314 sessions, 2016-11-07 to 2018-02-06) 0.25170 / 0.24583 / 0.24904. The baseline was selected.
 - **Served probability.** It is clipped to [0.01, 0.99], since extreme confidence is not justified for next-day direction. Abstention is used only for the four spec reason codes, never for ordinary uncertainty.
 
 ## 3. Replay agent (contract v1/v2)
@@ -67,7 +67,7 @@ Alternatives, risks, debugging history and the rationale for every frozen criter
 | **5** | **60** | **0.5 (chosen)** | **2%** | **100%** |
 | 5 | 120 | 0.5 | 0% | 89% |
 
-  In the end-to-end rehearsal there were no alerts in 80 pre-shift events, and detection came 27 events after the shift. **TODO: run `python src/drift.py data/nvda_snapshot.csv` and record the alarm rate on real NVDA data here.**
+  In the end-to-end rehearsal there were no alerts in 80 pre-shift events, and detection came 27 events after the shift. On the real NVDA snapshot (89 windows of 60 sessions, at least 2 features), the share of windows alarming at PSI thresholds 0.25 / 0.5 / 0.75 / 1.0 was 61.8% / 30.3% / 15.7% / 5.6%. The frozen 0.5 therefore alarms far more often on real data than the 2% seen in synthetic calibration. Some alarms may reflect real regime changes; they were not separated from false alarms. The threshold was left unchanged.
 
 ## 5. Retraining, quality gate, deployment, fallback
 
@@ -89,7 +89,7 @@ Alternatives, risks, debugging history and the rationale for every frozen criter
 - Only daily OHLCV for one stock is available, with no news, fundamentals or market context.
 - A regime change can make every model worse than the baseline. The gate then keeps the baseline-like incumbent rather than chasing noise.
 - If the central API is unreachable the agent cannot predict. It keeps retrying within the deadline and the server records MISSED.
-- Thresholds were calibrated on synthetic shifts; see the TODO above for real data.
+- Thresholds were calibrated on synthetic shifts; see the real-data alarm rates above.
 
 ## 7. Debugging log (what went wrong and how it was found)
 

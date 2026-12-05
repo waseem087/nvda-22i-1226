@@ -1,0 +1,2 @@
+{"model_version": "nvda-9f124b0c4d11", "method": "forest", "trained_through": "2016-12-30", "promoted_reason": "offline training"}
+{"model_version": "nvda-523dbd634376", "method": "baseline", "trained_through": "2018-02-07", "promoted_reason": "offline training"}

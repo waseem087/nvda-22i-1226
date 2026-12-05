@@ -1,0 +1,28 @@
+{
+  "model_path": "models/nvda-523dbd634376.joblib",
+  "model_version": "nvda-523dbd634376",
+  "model_sha256": "523dbd634376d42cdc02233dbf1c3044fd10b421d8f1224648b59fd2c03dae4c",
+  "trained_through": "2018-02-07",
+  "dataset_sha256": "7d6111d0d9ec78b6b310038e1a65dd78ac76769dde5d3c96e46cdef531e17d48",
+  "source_sha256": "6d80d60da89c5d042727e55f9c286f7eb7ecac67076076d84a96fb9bd51b849f",
+  "source": "/data/nvda_snapshot.csv",
+  "dvc_revision": "17eca3c1eff911c0870caa6cc8b5cf2d",
+  "mlflow_run_id": "69fc9b0993954bf5aee0af80db36f6ce",
+  "method": "baseline",
+  "metrics": {
+    "selection_baseline_brier": 0.24460758377425046,
+    "selection_logistic_brier": 0.2511686448295168,
+    "selection_forest_brier": 0.2460326685530249,
+    "rows": 1259,
+    "holdout_count": 314,
+    "holdout_start": "2016-11-07",
+    "holdout_end": "2018-02-06",
+    "baseline_brier": 0.2517002830856334,
+    "logistic_brier": 0.24583214936730394,
+    "forest_brier": 0.24904063691609404,
+    "selected_holdout_brier": 0.2517002830856334,
+    "selected_holdout_accuracy": 0.5222929936305732,
+    "selected_holdout_balanced_accuracy": 0.47715631196298747
+  },
+  "promoted_reason": "offline training"
+}
