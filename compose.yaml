@@ -1,6 +1,8 @@
 services:
   api:
     build: .
+    image: ${IMAGE:-nvda-market-intelligence:local}
+    restart: unless-stopped
     ports:
       - "127.0.0.1:8000:8000"
     environment:
@@ -8,8 +10,98 @@ services:
       DATA_MODE: ${DATA_MODE:-offline}
       DATASET_PATH: /data/all_stocks_5yr.csv
       EVIDENCE_PATH: /evidence
+      MARKET_API_URL: ${MARKET_API_URL:-}
+      MARKET_API_TOKEN: ${MARKET_API_TOKEN:-}
+      SESSION_ID: ${SESSION_ID:-}
+      POLL_SECONDS: ${POLL_SECONDS:-5}
+      BARS_LIMIT: ${BARS_LIMIT:-750}
+      MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-http://mlflow:5000}
+      DRIFT_WINDOW: ${DRIFT_WINDOW:-60}
+      PSI_THRESHOLD: ${PSI_THRESHOLD:-0.5}
+      PSI_MIN_FEATURES: ${PSI_MIN_FEATURES:-2}
+      BRIER_WINDOW: ${BRIER_WINDOW:-40}
+      BRIER_MARGIN: ${BRIER_MARGIN:-0.01}
+      RETRAIN_COOLDOWN: ${RETRAIN_COOLDOWN:-20}
+      EVAL_WINDOW: ${EVAL_WINDOW:-120}
+      PROMOTION_MARGIN: ${PROMOTION_MARGIN:-0.0}
     volumes:
       - model-evidence:/evidence
       - ${DATASET_DIR:-./data}:/data:ro
+    depends_on:
+      mlflow:
+        condition: service_started
+        required: false
+
+  # Local stand-in for the instructor API: `docker compose --profile mock up`
+  # and set MARKET_API_URL=http://mock:9000 for the api service.
+  mock:
+    profiles: ["mock"]
+    build: .
+    image: ${IMAGE:-nvda-market-intelligence:local}
+    command: ["uvicorn", "mock_server:app", "--host", "0.0.0.0", "--port", "9000"]
+    environment:
+      SESSION_ID: ${SESSION_ID:-mock-session}
+      MARKET_API_TOKEN: ${MARKET_API_TOKEN:-}
+      MOCK_DATASET: /data/all_stocks_5yr.csv
+      MOCK_START: ${MOCK_START:-750}
+      MOCK_STEP_SECONDS: ${MOCK_STEP_SECONDS:-10}
+    volumes:
+      - ${DATASET_DIR:-./data}:/data:ro
+    ports:
+      - "127.0.0.1:9000:9000"
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.18.0
+    restart: unless-stopped
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts
+      --allowed-hosts mlflow,mlflow:5000,localhost,localhost:5000,127.0.0.1,127.0.0.1:5000
+    volumes:
+      - mlflow-data:/mlflow
+    ports:
+      - "127.0.0.1:5000:5000"
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    secrets:
+      - slack_webhook
+    ports:
+      - "127.0.0.1:9093:9093"
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    restart: unless-stopped
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+
+secrets:
+  slack_webhook:
+    environment: SLACK_WEBHOOK_URL
+
 volumes:
   model-evidence:
+  mlflow-data:
+  prometheus-data:
+  grafana-data:

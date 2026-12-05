@@ -1,5 +1,10 @@
 .git
+.github
+.dvc
 .env
 data
 evidence
+demo-evidence
+mlruns
+monitoring
 __pycache__
