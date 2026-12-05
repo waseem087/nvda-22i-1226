@@ -2,8 +2,8 @@
 .venv/
 __pycache__/
 *.pyc
-evidence/agent.db*
+*.db-wal
+*.db-shm
 demo-evidence/
 mlruns/
-data/
-data/
+data/*.csv

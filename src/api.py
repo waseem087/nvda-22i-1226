@@ -39,17 +39,23 @@ def model_version():
 
 def bootstrap_model():
     """Train from the development CSV when no verified model exists yet (both modes)."""
-    if model_version() or not CONFIG.dataset_path.exists():
+    if model_version():
+        return
+    candidates = [CONFIG.dataset_path, CONFIG.dataset_path.parent / "nvda_snapshot.csv",
+                  CONFIG.dataset_path.parent / "all_stocks_5yr.csv"]
+    dataset = next((path for path in candidates if path.exists()), None)
+    if dataset is None:
+        log.warning("no verified model and no dataset at %s", CONFIG.dataset_path)
         return
     from agent_trace import Recorder
     from pipeline import train
-    log.info("no verified model; training from %s", CONFIG.dataset_path)
+    log.info("no verified model; training from %s", dataset)
     store = Store(CONFIG.evidence_path)
     try:
-        manifest = train(CONFIG.dataset_path, CONFIG.evidence_path)
+        manifest = train(dataset, CONFIG.evidence_path)
         Recorder(store, CONFIG.roll_no, CONFIG.session_id or None).record(
             "TRAIN", "COMPLETED", None, manifest["model_version"], {
-                "source": str(CONFIG.dataset_path), "trigger": "startup: no verified model",
+                "source": str(dataset), "trigger": "startup: no verified model",
                 "trained_through": manifest["trained_through"], "method": manifest["method"],
                 "data_version": manifest["dataset_sha256"], "dvc_revision": manifest["dvc_revision"],
                 "mlflow_run_id": manifest["mlflow_run_id"]})

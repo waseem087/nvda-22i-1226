@@ -1,81 +1,90 @@
-# NVDA Market Intelligence
+# NVDA Market Intelligence (nvda-22i-1226)
 
-Estimates P(next close > today's close) for NVDA, submits unattended during the instructor replay, monitors drift, and retrains with a promote-or-reject gate. Design choices and their evidence are in [DECISIONS.md](DECISIONS.md); the original plan and how it changed are in [PLAN.md](PLAN.md).
+A self-operating service that estimates P(next NVDA close > today's close), submits a prediction or a justified abstention for every replay event, records auditable evidence, detects drift, and retrains behind a quality gate. Rationale and limitations are in [DECISIONS.md](DECISIONS.md); the plan and its evolution are in [PLAN.md](PLAN.md).
 
-## Layout
-
-| File | Role |
-|---|---|
-| `pipeline.py` | Validation, features, labels, chronological selection (baseline / logistic / forest), training, retrain challenge |
-| `agent.py` | Replay loop: poll, validate, decide, write ahead, submit, mature outcomes, drift check, retrain |
-| `store.py` | SQLite outbox and `events.jsonl` evidence log on the evidence volume |
-| `registry.py` | Content-addressed model files and atomic manifest swap |
-| `drift.py` | PSI/KS feature drift, rolling Brier, alarm-rate calibration CLI |
-| `market.py` | Instructor API client (**assumed contract**, documented in the file) |
-| `mock_server.py` | Local stand-in for the instructor API with fault injection |
-| `api.py` | `/health`, `/ready`, `/prediction/latest`, `/agent/status`, `/metrics`; hosts the agent in replay mode |
-| `lineage.py` | Optional MLflow tracking and DVC data hash lookup |
-| `demo_replay.py` | End-to-end replay with injected 503s, a corrupt bar and a SIGKILL |
-| `monitoring/` | Prometheus, alert rules and their tests, Alertmanager to Slack, Grafana dashboard |
-
-## Offline: train
-
-Place the supplied CSV in `data/all_stocks_5yr.csv`, keeping the original elsewhere. The loader selects NVDA from the multi-ticker file.
+## Start
 
 ```sh
-cp .env.example .env              # fill in ROLL_NO; leave secrets empty until needed
-docker compose up --build -d
-docker compose exec api python -m unittest -v
-docker compose exec api python pipeline.py /data/all_stocks_5yr.csv --output /evidence
-curl -fsS http://localhost:8000/ready
+cp .env.example .env          # set ROLL_NO; secrets stay only in .env (git-ignored)
+# put the supplied CSV at data/all_stocks_5yr.csv, then create the DVC snapshot (see Data versioning)
+docker compose up --build -d  # Compose project nvda-22i-1226; API on http://localhost:8000
+docker compose ps
 ```
 
-Then go to the MLflow UI on http://localhost:5000, Prometheus on :9090, Grafana on :3000 and Alertmanager on :9093. All ports are bound to localhost only.
+The same command runs both modes. `DATA_MODE=offline` (the default) never contacts the central API. `DATA_MODE=replay`, with `MARKET_API_URL`, `MARKET_API_TOKEN` and `SESSION_ID` set, starts the listener automatically. Replay mode refuses to start, with a clear error, if any of these is missing. If no verified model exists, the API trains one from `DATASET_PATH` at startup.
 
-The image runs as a non-root user. If the `model-evidence` volume was created by the earlier checkpoint image, which ran as root, recreate it once with `docker compose down -v` and retrain.
+| Service | URL (localhost only) |
+|---|---|
+| API: `/health`, `/ready`, `/prediction/latest`, `/agent/status`, `/metrics` | http://localhost:8000 |
+| MLflow | http://localhost:5000 |
+| Prometheus | http://localhost:9090 |
+| Grafana (dashboard "NVDA Market Intelligence") | http://localhost:3000 |
+| Alertmanager (routes to Slack via the `SLACK_WEBHOOK_URL` secret) | http://localhost:9093 |
 
-Without Docker: `pip install -r requirements.txt`, then `python -m unittest -v` and `python pipeline.py data/all_stocks_5yr.csv`.
+## Test and train
+
+```sh
+docker compose exec api make test     # full suite inside the deployment
+docker compose exec api make train    # offline: from DATASET_PATH; replay: visible history through the quality gate
+```
+
+Without Docker: `pip install -r requirements.txt`, then `make test` and `make train`.
+
+## Rehearse a replay locally
+
+```sh
+docker compose exec api make demo     # real processes: mock + API, faults, SIGKILL; writes /tmp/demo-evidence/demo_report.json in the container
+```
+
+Or run the development mock as a service: set `DATA_MODE=replay`, `MARKET_API_URL=http://mock:9000`, `MARKET_API_TOKEN=mock-token` and `SESSION_ID=mock-session` in `.env`, then `docker compose --profile mock up -d`. The mock releases an event every `MOCK_AUTO_SECONDS`. It is for development only; graded replay uses the instructor's URL.
 
 ## Data versioning (DVC)
 
-```sh
-pip install dvc==3.67.1
-dvc init
-dvc add data/all_stocks_5yr.csv && git add data/all_stocks_5yr.csv.dvc data/.gitignore && git commit -m "data: snapshot 1"
-dvc repro                         # runs the train stage in dvc.yaml; manifest is a DVC metric
-# later snapshot: replace the file, then
-dvc add data/all_stocks_5yr.csv && dvc repro && git commit -am "data: snapshot 2"
-```
-
-The manifest's `dvc_revision` is the DVC md5 of the file it was trained on. To return to a snapshot, run `git checkout <commit> && dvc checkout`. Configure a DVC remote (`dvc remote add -d …`) before relying on it outside this machine.
-
-## Replay
-
-Rehearse against the mock first:
+The DVC cache is packaged in the repository (`dvc-store/`), so the graders can `dvc pull` without credentials.
 
 ```sh
-python demo_replay.py                                   # synthetic regime shift, about a minute
-python demo_replay.py --dataset data/all_stocks_5yr.csv --start 1000 --steps 200 --evidence demo-real
+pip install dvc==3.67.1 pandas==2.2.3
+dvc init && dvc remote add -d packaged dvc-store
+python src/snapshot.py data/all_stocks_5yr.csv --through 2016-12-30     # snapshot 1: initial training data
+dvc add data/nvda_snapshot.csv && dvc push
+git add data/nvda_snapshot.csv.dvc data/.gitignore .dvc dvc-store && git commit -m "data: snapshot 1"
+python src/snapshot.py data/all_stocks_5yr.csv                          # snapshot 2: changed (full history)
+dvc add data/nvda_snapshot.csv && dvc push
+git add data/nvda_snapshot.csv.dvc dvc-store && git commit -m "data: snapshot 2"
 ```
 
-Each run writes `demo_report.json`, `events.jsonl`, `agent.db` and model versions to the evidence directory. The run fails unless every event was accepted exactly once.
+To restore a snapshot: `git checkout <commit> -- data/nvda_snapshot.csv.dvc && dvc checkout`. Each manifest's `dvc_revision` is the DVC hash of the data it was trained on.
 
-Or rehearse with Compose: set `DATA_MODE=replay`, `MARKET_API_URL=http://mock:9000` and `SESSION_ID=mock-session` in `.env`, then run `docker compose --profile mock up -d`.
+## Architecture
 
-For the instructor replay, set `DATA_MODE=replay`, `MARKET_API_URL`, `MARKET_API_TOKEN`, `SESSION_ID` and `ROLL_NO` in `.env`, then run `docker compose up -d`. `/ready` returns 503 until a verified model is loaded and the agent thread is alive. Restarting the container is safe: pending decisions are resent with the same idempotency key.
+```
+central API (instructor) <-- authenticated GET poll / POST --  agent thread (src/agent.py)
+                                                                 |- central.py      contract client, status-code policy
+                                                                 |- history.py      row validation, canonical hash, safety
+                                                                 |- drift.py        PSI + rolling Brier (policy.py)
+                                                                 |- retrain.py      worker: TRAIN -> QUALITY_CHECK -> PROMOTE/REJECT
+                                                                 |- registry.py     content-addressed models, atomic swap, rollback
+                                                                 |- store.py        SQLite outboxes, valid history, requests
+                                                                 '- agent_trace.py  agent_events.jsonl + central evidence
+FastAPI (src/api.py) on :8000 -- /metrics --> Prometheus --> Alertmanager --> Slack ; Grafana reads Prometheus
+MLflow server <-- runs from offline/warm-up/retrain training ; DVC: data/nvda_snapshot.csv.dvc + dvc-store/
+```
 
-## Alerts
+Everything the agent writes is on the `model-evidence` volume, mounted at `/evidence`:
 
-Put the Slack incoming-webhook URL in `.env` as `SLACK_WEBHOOK_URL`. Compose passes it to Alertmanager as a secret file. Rule tests: `promtool test rules monitoring/tests/alerts_test.yml`.
+| Path | Contents |
+|---|---|
+| `predictions.jsonl` | One line per prediction POST attempt |
+| `agent_events.jsonl` | Every agent action |
+| `agent_receipts.jsonl` | Central evidence delivery attempts and receipts |
+| `snapshots/<session>/<event>.json` | Raw snapshots, exactly as received |
+| `models/` + `model_manifest.json` | Model versions and the active-model manifest |
+| `registry.jsonl` | History of model activations |
+| `agent.db` | Durable outbox and state |
+| `replay_summary.json` | Final settlement and metrics |
 
-## CI
+Export it into the repository for grading with `docker compose cp api:/evidence/. evidence/runtime/`.
 
-`.github/workflows/ci.yml` runs the unit tests, the alert-rule tests and a Compose config check. It then builds the image and smoke-tests a clean boot. On pushes to `main` or `v*` tags, it publishes `ghcr.io/<owner>/<repo>` tagged with the commit SHA and `latest`.
+## Limitations
 
-## Remaining work
-
-- Confirm the instructor API contract and adapt `market.py` and `mock_server.py` if it differs.
-- Rerun training and `drift.py` on the supplied file, then update the two TODOs in DECISIONS.md.
-- Boot the full Compose stack once, check the MLflow, Grafana and Alertmanager containers, and send a test Slack alert.
-- Push to GitHub, confirm the workflow publishes the image, then complete the individualized exercise (`challenge.md`) and `submission.json`.
-- Confirm the instructor accepts the multi-ticker file as the development source.
+The predictions are probabilities with little expected skill over the baseline, made from daily OHLCV only. They are not investment advice and carry no guarantee of returns. The drift thresholds were calibrated on synthetic shifts. During an outage of the central API the server records MISSED for that event. See DECISIONS.md, section 6.

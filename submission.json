@@ -1,0 +1,13 @@
+{
+  "roll_no": "22I-1226",
+  "repo_url": "https://github.com/REPLACE_WITH_USERNAME/nvda-22i-1226",
+  "challenge_path": "challenge.md",
+  "plan_path": "PLAN.md",
+  "compose_path": "compose.yaml",
+  "test_command": "docker compose exec api make test",
+  "train_command": "docker compose exec api make train",
+  "evidence_path": "evidence/",
+  "prompt_log_path": "prompts.jsonl",
+  "model_manifest_path": "evidence/runtime/model_manifest.json",
+  "ci_workflow_path": ".github/workflows/ci.yml"
+}

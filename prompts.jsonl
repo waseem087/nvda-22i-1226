@@ -1,36 +1,6 @@
-# PLAN: NVDA Market Intelligence (initial draft, 2026-12-05)
-Status: drafted with AI assistance before the dataset arrived. Review and edit before committing. Later changes go under "Plan evolution".
-
-## Goal
-A Docker Compose service that estimates P(next close > today's close), submits unattended in replay mode, and monitors, retrains and promotes or rejects models.
-
-## Design (initial choices, to be tested)
-- Python 3.12, FastAPI, scikit-learn.
-- Services: app (API + agent loop), mlflow, prometheus, grafana, alertmanager. Local mock of the instructor API for tests.
-- Features: scale-free only (lagged returns, rolling volatility, range, volume relative to its rolling mean).
-- Candidates: regularised logistic regression and a shallow random forest.
-- Evaluation: chronological walk-forward. Primary metric Brier score against the spec's baseline (UP fraction of the last 60 labelled transitions, clipped to 0.05-0.95). Also accuracy and balanced accuracy.
-- Promotion: candidate must beat the incumbent and not be worse than the baseline on the same past-only window. Exact margins fixed after seeing development data.
-- Drift: PSI and KS on features (class notes), plus rolling Brier on matured labels. Windows and thresholds fixed after testing false-alarm rates.
-- State: write-ahead payload and receipt store on a named volume.
-- Data versioning: DVC, two snapshots. Tracking: MLflow.
-
-## Order of work (240 minutes)
-| Block | Minutes | Output |
-|---|---|---|
-| 1 | 0-20 | Repo, this plan, first commit, secrets ignored |
-| 2 | 20-60 | Data validation, features, leakage tests |
-| 3 | 60-95 | Training, walk-forward, MLflow, DVC snapshots, model manifest |
-| 4 | 95-145 | API, mock server, agent loop, idempotent submission, evidence |
-| 5 | 145-180 | Drift, retrain, promote and reject demonstrations |
-| 6 | 180-210 | Compose, Prometheus, Grafana, Alertmanager to Slack, CI and image publish |
-| 7 | 210-240 | challenge.md, docs, evidence, clean-boot test, submit SHA |
-
-## Risks
-- Next-day direction is close to noise: favour calibrated, modest probabilities.
-- PSI/KS on short windows give false alarms.
-- Slack, GitHub and image registry need the student's accounts: test early.
-- Time: Kubernetes bonus only if everything else is finished.
-
-## Plan evolution
-- (add dated entries)
+{"id": "P101", "timestamp_utc": "2026-12-05T06:11:00Z", "tool": "Claude (claude.ai, agentic coding session)", "task": "implement plan blocks 4-6 on top of the offline checkpoint", "prompt": "[attached: api.py, compose.yaml, DECISIONS.md, pipeline.py, PLAN.md, README.md, requirements.txt, test_pipeline.py, .dockerignore, .env.example, .gitignore, Dockerfile, prompts.jsonl] proceed with plan", "response": "Built replay agent, SQLite outbox, drift (PSI/KS + rolling Brier), retrain/promotion gate, MLflow/DVC lineage, Prometheus/Alertmanager/Grafana, CI. Flagged that the instructor API contract was unknown and had been assumed. transcripts/2026-12-05-claude-session.md (full export of this chat)", "parent_id": null, "decision": "accepted, later partly replaced: the assumed API contract did not match the instructor spec (see P106)", "verification": "python -m unittest: 23 passed on Python 3.12; promtool check/test rules: SUCCESS; amtool check-config: SUCCESS; demo_replay.py: 196 events accepted exactly once with injected 503s, corrupt bar and SIGKILL; PSI threshold re-calibrated after measuring 75%-92% false alarms", "evidence_ref": "commits 998e9d3..4875b8b; DECISIONS.md section 4 calibration table"}
+{"id": "P102", "timestamp_utc": "2026-12-05T06:24:00Z", "tool": "Claude (claude.ai, agentic coding session)", "task": "apply generated files to local repo", "prompt": "git bash command to unzip this nvda market intelligence and add them from here from where i provided you the initial files F:\\Downloads\\nvda-22i-1226", "response": "Git Bash commands: unzip to a temp dir, cp -r nvda/. into the repo, git status, commit; PowerShell Expand-Archive fallback. transcripts/2026-12-05-claude-session.md (full export of this chat)", "parent_id": "P101", "decision": "accepted", "verification": "git status listed 13 modified and 15 untracked files as expected; data/ and .env were not staged (data/ added to .gitignore)", "evidence_ref": ".gitignore"}
+{"id": "P103", "timestamp_utc": "2026-12-05T06:28:00Z", "tool": "Claude (claude.ai, agentic coding session)", "task": "commit history", "prompt": "before this commit make sure there should be enough commit for this graded activity so add as much as you can", "response": "Undo the single commit with git reset HEAD~1 and re-commit as 14 logical, self-contained commits; advised against filler commits or backdated timestamps. transcripts/2026-12-05-claude-session.md (full export of this chat)", "parent_id": "P102", "decision": "accepted", "verification": "git log --oneline showed 13 commits; .gitignore change was missing and committed separately (14 total)", "evidence_ref": "git log"}
+{"id": "P104", "timestamp_utc": "2026-12-05T06:34:00Z", "tool": "Claude (claude.ai, agentic coding session)", "task": "gap analysis against the instructor specification", "prompt": "[attached: instructor student pack v2.0] this is the instruction that we have to follow from instructor....see what we have done accordingly or what not and whats left....also make sure we deploying on docker desktop nvda-22i-1226-api. and the cloud where deploy should be up for 8 to 10 days and nvr turn down", "response": "Listed what already complied and 10 gaps; critical: central API contract (/v1/session phases, payload envelope, agent-events, required JSONL logs) differed from the assumed one. Advised confirming that the central API is reachable from the internet before choosing cloud hosting. transcripts/2026-12-05-claude-session.md (full export of this chat)", "parent_id": "P101", "decision": "accepted; work re-planned into steps", "verification": "manual comparison of each spec section against source; confirmed by later contract tests", "evidence_ref": "PLAN.md plan evolution"}
+{"id": "P105", "timestamp_utc": "2026-12-05T06:36:00Z", "tool": "Claude (claude.ai, agentic coding session)", "task": "step 1-2: src/tests layout, make targets, central v1 client and mock", "prompt": "proceed step by step alongside providing me commands for git bash", "response": "Step 1: git mv into src/ and tests/, Makefile (make test/train), Compose project name nvda-22i-1226. Step 2: central.py client and mock_central.py implementing phases, deadlines, 201/200/409/422/401/403/413/429/503 and fault injection. transcripts/2026-12-05-claude-session.md (full export of this chat)", "parent_id": "P104", "decision": "accepted", "verification": "16 contract tests passed (tests/test_central.py); full suite 23 passed after the move", "evidence_ref": "tests/test_central.py"}
+{"id": "P106", "timestamp_utc": "2026-12-05T06:45:00Z", "tool": "Claude (claude.ai, agentic coding session)", "task": "step 3: agent rewrite for contract v1/v2", "prompt": "(same user prompt as P105; logged separately as its own tool-assisted coding step)", "response": "Rewrote agent: identity-checked fetch, raw snapshot archive, row-level validation with authoritative-snapshot history, canonical data hash, exact envelope, write-ahead outbox, retry within deadline honouring Retry-After, no blind retry on 409/401/403/422, central evidence outbox, drift-triggered retraining with blocked/resumed requests, frozen policy.py, startup training. transcripts/2026-12-05-claude-session.md (full export of this chat)", "parent_id": "P105", "decision": "accepted after review; AI errors corrected: module name trace.py shadowed the stdlib (renamed), mock off-by-one released the warm-up bar as event 1 (fixed), drift thresholds were env-overridable contrary to spec (frozen)", "verification": "55 tests passed; demo_replay.py with real processes: 140/140 events accepted once, 0 conflicts, 573 evidence records accepted, drift detected 27 events after shift, retrain QUALITY_CHECK + REJECT recorded", "evidence_ref": "tests/test_agent.py; src/demo_replay.py"}

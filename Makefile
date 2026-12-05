@@ -15,7 +15,7 @@ train:
 
 # End-to-end rehearsal against the local mock
 demo:
-	$(PY) src/demo_replay.py --evidence demo-evidence
+	$(PY) src/demo_replay.py --evidence $${DEMO_EVIDENCE:-/tmp/demo-evidence}
 
 serve:
 	$(PY) -m uvicorn --app-dir src api:app --host 0.0.0.0 --port 8000

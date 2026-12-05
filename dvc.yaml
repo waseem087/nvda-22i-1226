@@ -1,15 +1,15 @@
 stages:
   train:
-    cmd: python src/pipeline.py data/all_stocks_5yr.csv --output evidence
+    cmd: python src/pipeline.py data/nvda_snapshot.csv --output artifacts
     deps:
-      - data/all_stocks_5yr.csv
+      - data/nvda_snapshot.csv
       - src/pipeline.py
       - src/drift.py
       - src/registry.py
       - src/lineage.py
     outs:
-      - evidence/nvda.normalized.csv
-      - evidence/models
+      - artifacts/nvda.normalized.csv
+      - artifacts/models
     metrics:
-      - evidence/model_manifest.json:
+      - artifacts/model_manifest.json:
           cache: false
