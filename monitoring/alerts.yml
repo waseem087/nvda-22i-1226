@@ -1,0 +1,67 @@
+groups:
+  - name: nvda
+    rules:
+      - alert: NvdaApiDown
+        expr: up{job="nvda"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: NVDA API is not being scraped
+
+      - alert: NvdaModelNotReady
+        expr: nvda_model_ready == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: No verified model is loaded; the agent will abstain
+
+      - alert: NvdaAgentStopped
+        expr: nvda_agent_running == 0 and on() nvda_last_poll_timestamp_seconds > 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: Replay loop has stopped
+
+      - alert: NvdaPollStale
+        expr: nvda_last_poll_timestamp_seconds > 0 and time() - nvda_last_poll_timestamp_seconds > 120
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: No successful poll of the replay API for over 2 minutes
+
+      - alert: NvdaSubmissionFailures
+        expr: increase(nvda_submission_failures_total[10m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value | humanize }} submission failures in 10 minutes"
+
+      - alert: NvdaSubmissionsBacklog
+        expr: nvda_pending_submissions > 0
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value }} decisions written but unacknowledged for 5 minutes"
+
+      - alert: NvdaValidationFailures
+        expr: increase(nvda_data_validation_failures_total[10m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: Replay bars failed validation; the agent abstained
+
+      - alert: NvdaDriftDetected
+        expr: nvda_drift_detected == 1
+        labels: {severity: info}
+        annotations:
+          summary: Drift detected; a retrain challenge will run when cooldown allows
+
+      - alert: NvdaRetrainFailed
+        expr: increase(nvda_model_retrains_total{outcome="failed"}[30m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: A retrain attempt failed
+
+      - alert: NvdaModelPromoted
+        expr: increase(nvda_model_retrains_total{outcome="promoted"}[10m]) > 0
+        labels: {severity: info}
+        annotations:
+          summary: A new model was promoted

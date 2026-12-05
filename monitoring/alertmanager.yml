@@ -1,0 +1,17 @@
+global:
+  # Compose mounts SLACK_WEBHOOK_URL here as a secret; it is never committed.
+  slack_api_url_file: /run/secrets/slack_webhook
+
+route:
+  receiver: slack
+  group_by: [alertname]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 1h
+
+receivers:
+  - name: slack
+    slack_configs:
+      - send_resolved: true
+        title: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
+        text: '{{ range .Alerts }}{{ .Annotations.summary }} ({{ .Labels.severity }}){{ "\n" }}{{ end }}'

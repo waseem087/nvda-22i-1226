@@ -1,0 +1,34 @@
+rule_files: [../alerts.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'nvda_pending_submissions{job="nvda"}'
+        values: "0 1 1 1 1 1 1 1"
+      - series: 'nvda_submission_failures_total{job="nvda"}'
+        values: "0 0 1 1 1 1 1 1"
+      - series: 'nvda_agent_running{job="nvda"}'
+        values: "1 1 1 0 0 0 0 0"
+      - series: 'nvda_last_poll_timestamp_seconds{job="nvda"}'
+        values: "60 120 180 180 180 180 180 180"
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: NvdaSubmissionsBacklog
+        exp_alerts:
+          - exp_labels: {severity: critical, job: nvda}
+            exp_annotations: {summary: "1 decisions written but unacknowledged for 5 minutes"}
+      - eval_time: 5m
+        alertname: NvdaSubmissionFailures
+        exp_alerts:
+          - exp_labels: {severity: warning, job: nvda}
+            exp_annotations: {summary: "1 submission failures in 10 minutes"}
+      - eval_time: 5m
+        alertname: NvdaAgentStopped
+        exp_alerts:
+          - exp_labels: {severity: critical, job: nvda}
+            exp_annotations: {summary: "Replay loop has stopped"}
+      - eval_time: 7m
+        alertname: NvdaPollStale
+        exp_alerts:
+          - exp_labels: {severity: warning, job: nvda}
+            exp_annotations: {summary: "No successful poll of the replay API for over 2 minutes"}
