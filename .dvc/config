@@ -1,0 +1,4 @@
+[core]
+    remote = packaged
+['remote "packaged"']
+    url = ../dvc-store

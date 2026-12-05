@@ -1,0 +1,5 @@
+outs:
+- md5: fd9555361fb0bf0aa65fb5508e3f1649
+  size: 43380
+  hash: md5
+  path: nvda_snapshot.csv
