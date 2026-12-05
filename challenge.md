@@ -20,3 +20,6 @@
 
 ## Evidence references
 <!-- files, commits, log lines, screenshots under evidence/ -->
+
+## Status at submission
+No individualized exercise had been issued to me when this was committed (2026-12-05, about 13:50 PKT).
