@@ -1,0 +1,15 @@
+services:
+  api:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      ROLL_NO: ${ROLL_NO:-}
+      DATA_MODE: ${DATA_MODE:-offline}
+      DATASET_PATH: /data/all_stocks_5yr.csv
+      EVIDENCE_PATH: /evidence
+    volumes:
+      - model-evidence:/evidence
+      - ${DATASET_DIR:-./data}:/data:ro
+volumes:
+  model-evidence:

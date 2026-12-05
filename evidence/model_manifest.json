@@ -1,0 +1,24 @@
+{
+  "model_path": "model.joblib",
+  "model_version": "nvda-94c8f34337c1",
+  "model_sha256": "94c8f34337c120ae11aee5d7092132c6d9c059f34c6efb5265ba3ee40fd8ad43",
+  "trained_through": "2018-02-07",
+  "dataset_sha256": "7d6111d0d9ec78b6b310038e1a65dd78ac76769dde5d3c96e46cdef531e17d48",
+  "source_sha256": "6aea253cd19de60b568143991aaf1fa482456565c389205658d236e595e716cf",
+  "dvc_revision": null,
+  "mlflow_run_id": null,
+  "method": "baseline",
+  "metrics": {
+    "selection_logistic_brier": 0.2511686448295168,
+    "selection_baseline_brier": 0.24460758377425046,
+    "rows": 1259,
+    "holdout_count": 314,
+    "holdout_start": "2016-11-07",
+    "holdout_end": "2018-02-06",
+    "baseline_brier": 0.2517002830856334,
+    "logistic_brier": 0.24583214936730394,
+    "selected_holdout_brier": 0.2517002830856334,
+    "selected_holdout_accuracy": 0.5222929936305732,
+    "selected_holdout_balanced_accuracy": 0.47715631196298747
+  }
+}
